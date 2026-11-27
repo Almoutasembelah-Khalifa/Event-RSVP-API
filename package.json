@@ -11,7 +11,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "migrate": "node --env-file-if-exists=.env --import tsx src/db/migrate.ts",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run",
     "typecheck": "tsc -p tsconfig.test.json",
     "lint": "eslint .",
     "format": "prettier --write .",

@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { makeApp, registerUser, resetDb, TEST_JWT_SECRET, uniqueEmail } from './helpers.js';
+import { inDays, makeApp, registerUser, resetDb, TEST_JWT_SECRET, uniqueEmail } from './helpers.js';
 
 const { app, db } = makeApp();
 beforeAll(() => resetDb(db));
@@ -49,6 +49,14 @@ describe('POST /auth/register', () => {
       'name',
       'password',
     ]);
+  });
+
+  it('rejects a NUL character with 400 instead of a database error', async () => {
+    const res = await request(app)
+      .post('/auth/register')
+      .send({ email: uniqueEmail(), password: 'password123', name: 'a\u0000b' });
+    expectError(res, 400, 'VALIDATION_ERROR');
+    expect(res.body.error.details[0].path).toBe('name');
   });
 
   it('returns 400 INVALID_JSON for malformed JSON', async () => {
@@ -110,6 +118,16 @@ describe('GET /me', () => {
   });
 });
 
+it('returns 401 when the token belongs to a user that no longer exists', async () => {
+  const { token } = await registerUser(app);
+  await resetDb(db);
+  const res = await request(app)
+    .post('/events')
+    .set('Authorization', `Bearer ${token}`)
+    .send({ title: 'x', startsAt: inDays(7), endsAt: inDays(8), capacity: 1 });
+  expectError(res, 401, 'UNAUTHENTICATED');
+});
+
 describe('rate limiting', () => {
   it('returns 429 RATE_LIMITED on the 21st auth request', async () => {
     const limited = makeApp({ authRateLimit: true });
@@ -132,4 +150,8 @@ describe('rate limiting', () => {
 
 it('returns 404 ROUTE_NOT_FOUND for an unknown route', async () => {
   expectError(await request(app).get('/nope'), 404, 'ROUTE_NOT_FOUND');
+});
+
+it('returns 400 BAD_REQUEST for a badly encoded path', async () => {
+  expectError(await request(app).get('/events/%zz'), 400, 'BAD_REQUEST');
 });

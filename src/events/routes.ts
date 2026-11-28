@@ -1,10 +1,15 @@
 import { Router, type RequestHandler } from 'express';
 import type { Kysely } from 'kysely';
 import type { Database } from '../db/types.js';
-import { forbidden } from '../errors.js';
 import { IdParam } from '../zod.js';
-import { CreateEventBody, ListEventsQuery, toEventResponse, UpdateEventBody } from './schemas.js';
-import { create, getById, list, update } from './service.js';
+import {
+  CreateEventBody,
+  ListEventsQuery,
+  toEventDetailResponse,
+  toEventResponse,
+  UpdateEventBody,
+} from './schemas.js';
+import { create, getById, getSeatCounts, list, update } from './service.js';
 
 export function createEventsRouter({ db, auth }: { db: Kysely<Database>; auth: RequestHandler }) {
   const router = Router();
@@ -22,14 +27,14 @@ export function createEventsRouter({ db, auth }: { db: Kysely<Database>; auth: R
 
   router.get('/events/:id', async (req, res) => {
     const { id } = IdParam.parse(req.params);
-    res.json(toEventResponse(await getById(db, id)));
+    const event = await getById(db, id);
+    res.json(toEventDetailResponse(event, await getSeatCounts(db, id)));
   });
 
   router.patch('/events/:id', auth, async (req, res) => {
     const { id } = IdParam.parse(req.params);
-    const event = await getById(db, id);
-    if (event.organizer_id !== req.user!.id) throw forbidden();
-    res.json(toEventResponse(await update(db, event, UpdateEventBody.parse(req.body))));
+    const event = await update(db, id, req.user!.id, UpdateEventBody.parse(req.body));
+    res.json(toEventDetailResponse(event, await getSeatCounts(db, id)));
   });
 
   return router;

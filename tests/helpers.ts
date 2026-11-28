@@ -15,7 +15,7 @@ export function makeApp({ authRateLimit = false } = {}) {
 }
 
 export async function resetDb(db: Kysely<Database>) {
-  await sql`TRUNCATE events, users CASCADE`.execute(db);
+  await sql`TRUNCATE rsvps, events, users CASCADE`.execute(db);
 }
 
 let counter = 0;
@@ -49,3 +49,9 @@ export async function createEvent(
   if (res.status !== 201) throw new Error(`createEvent failed: ${res.status} ${res.text}`);
   return res.body as { id: string; startsAt: string; capacity: number; organizerId: string };
 }
+
+export const rsvpTo = (app: Express, token: string, eventId: string) =>
+  request(app).post(`/events/${eventId}/rsvps`).set('Authorization', `Bearer ${token}`);
+
+export const cancelRsvp = (app: Express, token: string, eventId: string) =>
+  request(app).delete(`/events/${eventId}/rsvps/me`).set('Authorization', `Bearer ${token}`);

@@ -1,6 +1,6 @@
 import type { ErrorRequestHandler, RequestHandler, Response } from 'express';
 import { ZodError } from 'zod';
-import { AppError, validationError, type ErrorDetail } from '../errors.js';
+import { AppError, unauthenticated, validationError, type ErrorDetail } from '../errors.js';
 
 function send(res: Response, err: AppError) {
   res.status(err.status).json({
@@ -25,14 +25,22 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
     return send(res, validationError(details));
   }
 
-  // body-parser errors carry a `type` and a 4xx `status`.
-  const { type, status } = err as { type?: unknown; status?: unknown };
-  if (typeof type === 'string' && typeof status === 'number' && status >= 400 && status < 500) {
+  // body-parser and router errors (e.g. a bad %-encoding in the path) carry a 4xx `status`.
+  const { type, status, code, constraint } = err as Record<string, unknown>;
+  if (typeof status === 'number' && status >= 400 && status < 500) {
     if (type === 'entity.parse.failed')
       return send(res, new AppError(status, 'INVALID_JSON', 'Request body is not valid JSON.'));
     if (type === 'entity.too.large')
       return send(res, new AppError(status, 'PAYLOAD_TOO_LARGE', 'Request body is too large.'));
     return send(res, new AppError(status, 'BAD_REQUEST', 'Bad request.'));
+  }
+
+  // A valid token whose user no longer exists fails these foreign keys on insert.
+  if (
+    code === '23503' &&
+    (constraint === 'events_organizer_id_fkey' || constraint === 'rsvps_user_id_fkey')
+  ) {
+    return send(res, unauthenticated());
   }
 
   console.error(err);

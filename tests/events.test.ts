@@ -28,7 +28,12 @@ describe('POST /events and GET /events/:id', () => {
 
     const got = await request(app).get(`/events/${created.body.id}`);
     expect(got.status).toBe(200);
-    expect(got.body).toEqual(created.body);
+    expect(got.body).toEqual({
+      ...created.body,
+      confirmedCount: 0,
+      seatsLeft: 5,
+      waitlistCount: 0,
+    });
   });
 
   it('requires a token', async () => {
@@ -42,6 +47,16 @@ describe('POST /events and GET /events/:id', () => {
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
     const paths = res.body.error.details.map((d: { path: string }) => d.path);
     expect(paths).toEqual(expect.arrayContaining(['title', 'startsAt', 'endsAt', 'capacity']));
+  });
+
+  it('rejects a NUL character in text fields', async () => {
+    const res = await request(app)
+      .post('/events')
+      .set(auth(token))
+      .send(body({ title: 'a\u0000b', location: '\u0000' }));
+    expect(res.status).toBe(400);
+    const paths = res.body.error.details.map((d: { path: string }) => d.path).sort();
+    expect(paths).toEqual(['location', 'title']);
   });
 
   it('rejects endsAt before startsAt', async () => {

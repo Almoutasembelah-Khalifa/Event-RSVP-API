@@ -5,6 +5,7 @@ import type { Database } from './db/types.js';
 import { createEventsRouter } from './events/routes.js';
 import { requireAuth } from './middleware/auth.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { createRsvpsRouter } from './rsvps/routes.js';
 
 export function createApp({
   db,
@@ -31,6 +32,7 @@ export function createApp({
   const auth = requireAuth(jwtSecret);
   app.use(createAuthRouter({ db, jwtSecret, authRateLimit }));
   app.use(createEventsRouter({ db, auth }));
+  app.use(createRsvpsRouter({ db, auth }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

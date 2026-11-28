@@ -1,12 +1,12 @@
 import type { Event } from '../db/types.js';
-import { z } from '../zod.js';
+import { PageFields, text, z } from '../zod.js';
 
 const datetime = z.iso.datetime({ offset: true });
 
 const EventFields = z.object({
-  title: z.string().trim().min(1).max(200),
-  description: z.string().max(5000).nullable().optional(),
-  location: z.string().max(500).nullable().optional(),
+  title: text().trim().min(1).max(200),
+  description: text().max(5000).nullable().optional(),
+  location: text().max(500).nullable().optional(),
   startsAt: datetime,
   endsAt: datetime,
   capacity: z.int().min(1).max(10_000),
@@ -28,8 +28,7 @@ export const ListEventsQuery = z
   .object({
     from: datetime.optional(),
     to: datetime.optional(),
-    page: z.coerce.number().int().min(1).default(1),
-    pageSize: z.coerce.number().int().min(1).max(100).default(20),
+    ...PageFields,
   })
   .refine((q) => !q.from || !q.to || Date.parse(q.from) <= Date.parse(q.to), {
     path: ['from'],
@@ -47,4 +46,14 @@ export const toEventResponse = (e: Event) => ({
   capacity: e.capacity,
   createdAt: e.created_at.toISOString(),
   updatedAt: e.updated_at.toISOString(),
+});
+
+export const toEventDetailResponse = (
+  e: Event,
+  counts: { confirmed: number; waitlisted: number },
+) => ({
+  ...toEventResponse(e),
+  confirmedCount: counts.confirmed,
+  seatsLeft: e.capacity - counts.confirmed,
+  waitlistCount: counts.waitlisted,
 });

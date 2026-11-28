@@ -38,10 +38,25 @@ export interface RsvpsTable {
   created_at: Generated<Date>;
 }
 
+export interface EmailOutboxTable {
+  id: Generated<string>;
+  rsvp_id: string;
+  to_email: string;
+  subject: string;
+  body: string;
+  status: Generated<'pending' | 'sent' | 'failed'>;
+  attempts: Generated<number>;
+  last_error: string | null;
+  next_attempt_at: Generated<Date>;
+  created_at: Generated<Date>;
+  sent_at: NullableTimestamp;
+}
+
 export interface Database {
   users: UsersTable;
   events: EventsTable;
   rsvps: RsvpsTable;
+  email_outbox: EmailOutboxTable;
 }
 
 export type User = Selectable<UsersTable>;

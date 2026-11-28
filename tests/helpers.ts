@@ -15,7 +15,7 @@ export function makeApp({ authRateLimit = false } = {}) {
 }
 
 export async function resetDb(db: Kysely<Database>) {
-  await sql`TRUNCATE rsvps, events, users CASCADE`.execute(db);
+  await sql`TRUNCATE email_outbox, rsvps, events, users CASCADE`.execute(db);
 }
 
 let counter = 0;

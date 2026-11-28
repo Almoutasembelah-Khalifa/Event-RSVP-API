@@ -284,7 +284,7 @@ sequenceDiagram
     participant W as Outbox worker
     participant P as Email provider
     A->>API: DELETE /events/42/rsvps/me
-    API->>DB: BEGIN; SELECT event 42 FOR UPDATE
+    API->>DB: BEGIN #59; SELECT event 42 FOR UPDATE
     API->>DB: A → cancelled
     API->>DB: oldest waitlisted (B) → confirmed
     API->>DB: INSERT email_outbox (to B, pending)

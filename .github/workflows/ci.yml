@@ -43,3 +43,23 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+
+  postman:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci # for the pinned newman dev dependency
+      - run: docker compose up -d --build --wait
+      - run: npm run postman -- --reporters cli,junit --reporter-junit-export newman/results.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: newman-results
+          path: newman/results.xml
+      - if: failure()
+        run: docker compose logs api

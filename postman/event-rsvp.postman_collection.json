@@ -452,6 +452,338 @@
           }
         }
       ]
+    },
+    {
+      "name": "RSVP and waitlist",
+      "item": [
+        {
+          "name": "Attendee A RSVPs (confirmed)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.environment.set('token', pm.environment.get('attendeeAToken'));"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('is confirmed', () => {",
+                  "  pm.expect(body).to.include.keys('id', 'eventId', 'status', 'waitlistPosition', 'queuedAt', 'confirmedAt', 'cancelledAt');",
+                  "  pm.expect(body.status).to.eql('confirmed');",
+                  "  pm.expect(body.waitlistPosition).to.eql(null);",
+                  "});",
+                  "pm.environment.set('rsvpId', body.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/rsvps",
+              "host": ["{{baseUrl}}"],
+              "path": ["events", "{{eventId}}", "rsvps"]
+            }
+          }
+        },
+        {
+          "name": "Attendee A RSVPs again (idempotent)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.environment.set('token', pm.environment.get('attendeeAToken'));"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('returns the same RSVP', () => pm.expect(pm.response.json().id).to.eql(pm.environment.get('rsvpId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/rsvps",
+              "host": ["{{baseUrl}}"],
+              "path": ["events", "{{eventId}}", "rsvps"]
+            }
+          }
+        },
+        {
+          "name": "Attendee B RSVPs (waitlisted)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.environment.set('token', pm.environment.get('attendeeBToken'));"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('is waitlisted at position 1', () => {",
+                  "  pm.expect(body.status).to.eql('waitlisted');",
+                  "  pm.expect(body.waitlistPosition).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/rsvps",
+              "host": ["{{baseUrl}}"],
+              "path": ["events", "{{eventId}}", "rsvps"]
+            }
+          }
+        },
+        {
+          "name": "Organizer lists RSVPs",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.environment.set('token', pm.environment.get('organizerToken'));"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('lists both RSVPs in line order', () => {",
+                  "  pm.expect(body.total).to.eql(2);",
+                  "  pm.expect(body.data.map((r) => r.status)).to.eql(['confirmed', 'waitlisted']);",
+                  "  pm.expect(body.data[0].user).to.include.keys('id', 'name');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/rsvps",
+              "host": ["{{baseUrl}}"],
+              "path": ["events", "{{eventId}}", "rsvps"]
+            }
+          }
+        },
+        {
+          "name": "Attendee A lists RSVPs (403)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.environment.set('token', pm.environment.get('attendeeAToken'));"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 Forbidden', () => pm.response.to.have.status(403));",
+                  "pm.test('error code is FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/rsvps",
+              "host": ["{{baseUrl}}"],
+              "path": ["events", "{{eventId}}", "rsvps"]
+            }
+          }
+        },
+        {
+          "name": "Attendee A cancels",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.environment.set('token', pm.environment.get('attendeeAToken'));"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('is cancelled', () => {",
+                  "  pm.expect(body.status).to.eql('cancelled');",
+                  "  pm.expect(body.cancelledAt).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/rsvps/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["events", "{{eventId}}", "rsvps", "me"]
+            }
+          }
+        },
+        {
+          "name": "Attendee B sees the promotion",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.environment.set('token', pm.environment.get('attendeeBToken'));"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const mine = pm.response.json().data.find((r) => r.eventId === pm.environment.get('eventId'));",
+                  "pm.test('B is now confirmed', () => {",
+                  "  pm.expect(mine.status).to.eql('confirmed');",
+                  "  pm.expect(mine.waitlistPosition).to.eql(null);",
+                  "  pm.expect(mine.event.id).to.eql(pm.environment.get('eventId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/me/rsvps",
+              "host": ["{{baseUrl}}"],
+              "path": ["me", "rsvps"]
+            }
+          }
+        },
+        {
+          "name": "Lower capacity to 0 (400)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.environment.set('token', pm.environment.get('organizerToken'));"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"capacity\": 0\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["events", "{{eventId}}"]
+            }
+          }
+        },
+        {
+          "name": "Raise capacity to 2",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.environment.set('token', pm.environment.get('organizerToken'));"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('has 2 seats with 1 left', () => {",
+                  "  pm.expect(body.capacity).to.eql(2);",
+                  "  pm.expect(body.confirmedCount).to.eql(1);",
+                  "  pm.expect(body.seatsLeft).to.eql(1);",
+                  "  pm.expect(body.waitlistCount).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"capacity\": 2\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["events", "{{eventId}}"]
+            }
+          }
+        }
+      ]
     }
   ]
 }
